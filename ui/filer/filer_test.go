@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Shougo/goda-fi-ui-ff.vim/ui/ff"
 	"github.com/Shougo/goda-fi.vim/fi"
 )
 
@@ -57,10 +58,31 @@ func TestDecode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Split != "vertical" || p.Sort != "natural" || !p.DisplayRoot || p.SplitDirection != "aboveleft" {
+	if p.Split != "vertical" || p.Sort != "natural" || !*p.DisplayRoot || p.SplitDirection != "aboveleft" {
 		t.Errorf("got %+v", p)
 	}
 	if _, err := Decode(map[string]any{"nope": 1}); err == nil {
 		t.Error("an unknown param is accepted")
+	}
+}
+
+func TestNewParams(t *testing.T) {
+	base := fill(Params{
+		Params:      ff.Params{Highlights: map[string]string{"selected": "Search"}},
+		DisplayRoot: new(false),
+		Sort:        "filename",
+	}, DefaultParams())
+	p, err := decodeOver(base, map[string]any{"split": "vertical", "highlights": map[string]any{"filterText": "Comment"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The zero fields are the defaults, those of ff too.
+	if p.Split != "vertical" || p.Sort != "filename" || *p.DisplayRoot || p.SplitDirection != "aboveleft" ||
+		p.MaxDisplayItems != 1000 || len(p.Highlights) != 2 {
+		t.Errorf("got %+v", p)
+	}
+	// The uiParams of a session do not change those of New.
+	if len(base.Highlights) != 1 {
+		t.Errorf("New's params changed: %v", base.Highlights)
 	}
 }

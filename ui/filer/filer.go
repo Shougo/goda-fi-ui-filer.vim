@@ -9,8 +9,10 @@ package filer
 
 import (
 	"cmp"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,7 +27,7 @@ type Params struct {
 	ff.Params
 	// DisplayRoot: a line of the path of each source before its items
 	// ("file:~/work"), its root item.
-	DisplayRoot bool `json:"displayRoot"`
+	DisplayRoot *bool `json:"displayRoot"`
 	// Sort: "filename", "natural", "extension", "size", "time" or "none";
 	// upper case reverses it. The items of a tree are sorted among them.
 	Sort string `json:"sort"`
@@ -40,30 +42,65 @@ type Params struct {
 func DefaultParams() Params {
 	p := Params{Params: ff.DefaultParams()}
 	p.SplitDirection = "aboveleft"
-	p.DisplayRoot = true
+	p.DisplayRoot = new(true)
 	p.Sort = "none"
 	return p
 }
 
 // Decode gives the params: DefaultParams() and uiParams.
-func Decode(uiParams any) (Params, error) {
-	p := DefaultParams()
+func Decode(uiParams any) (Params, error) { return decodeOver(DefaultParams(), uiParams) }
+
+// fill gives p with its zero fields (nil for a pointer, a map or any) those
+// of def, the fields of the embedded ff.Params one by one.
+func fill(p, def Params) Params {
+	fillValue(reflect.ValueOf(&p).Elem(), reflect.ValueOf(def))
+	return p
+}
+
+func fillValue(p, def reflect.Value) {
+	for i := range p.NumField() {
+		f := p.Field(i)
+		if !f.CanSet() {
+			continue
+		}
+		if p.Type().Field(i).Anonymous && f.Kind() == reflect.Struct {
+			fillValue(f, def.Field(i))
+		} else if f.IsZero() {
+			f.Set(def.Field(i))
+		}
+	}
+}
+
+// decodeOver gives base with uiParams over it, base left as it is (its maps
+// are not shared by the sessions).
+func decodeOver(base Params, uiParams any) (Params, error) {
+	b, err := json.Marshal(base)
+	if err != nil {
+		return base, err
+	}
+	var p Params
+	if err := json.Unmarshal(b, &p); err != nil {
+		return base, err
+	}
 	if err := fi.Decode(uiParams, &p); err != nil {
 		return p, err
 	}
 	return p, nil
 }
 
-// New returns the UI "filer", to add to the builder.
-func New() *ff.UI {
+// New returns the UI "filer" with p, to add to the builder: p are its
+// params in the binary, over DefaultParams (the zero fields of p are the
+// defaults), and the uiParams of the options go over them.
+func New(p Params) *ff.UI {
+	base := fill(p, DefaultParams())
 	return ff.NewUI(ff.Options{
 		Name: "filer",
 		Params: func(uiParams any) (ff.Params, error) {
-			p, err := Decode(uiParams)
+			p, err := decodeOver(base, uiParams)
 			return p.Params, err
 		},
 		Items: func(v *fi.View) ([]fi.Item, error) {
-			p, err := Decode(v.UIParams)
+			p, err := decodeOver(base, v.UIParams)
 			if err != nil {
 				return nil, err
 			}
@@ -104,7 +141,7 @@ func items(v *fi.View, p Params) ([]fi.Item, error) {
 	less := sortFunc(p.Sort)
 	var out []fi.Item
 	for i := range v.Sources {
-		if p.DisplayRoot && i < len(v.Roots) {
+		if p.DisplayRoot != nil && *p.DisplayRoot && i < len(v.Roots) {
 			out = append(out, rootLine(v.Roots[i], p))
 		}
 		out = append(out, sortTree(bySource[i], treeLevel, less, p.SortTreesFirst)...)

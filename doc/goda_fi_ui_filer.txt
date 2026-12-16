@@ -16,7 +16,16 @@ Add it in the configuration of goda-fi.vim (|goda-fi-install|):
 >go
 	import "github.com/Shougo/goda-fi-ui-filer.vim/ui/filer"
 
-	b.AddUI(filer.New())
+	b.AddUI(filer.New(filer.Params{}))
+<
+The params given to New are those of the binary, over the defaults (a
+zero field is the default); the uiParams of the options go over them:
+>go
+	b.AddUI(filer.New(filer.Params{
+		Params:         ff.Params{Split: "vertical"},
+		Sort:           "filename",
+		SortTreesFirst: true,
+	}))
 <
 ==============================================================================
 UI FILER                                                    *goda-fi-ui-filer*
@@ -68,7 +77,7 @@ ddu-ui-filer's b:ddu_ui_filer_path and t:ddu_ui_filer_path:
 
 A configuration, with the column filename (the columns of goda-fi-ext):
 >go
-	b.AddUI(filer.New())
+	b.AddUI(filer.New(filer.Params{}))
 	b.AddColumn(filename.New(filename.DefaultParams()))
 	b.PatchLocal("filer", fi.Options{
 		UI:      "filer",

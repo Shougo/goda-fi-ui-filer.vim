@@ -26,7 +26,18 @@ Add it in the configuration of goda-fi.vim:
 ```go
 import "github.com/Shougo/goda-fi-ui-filer.vim/ui/filer"
 
-b.AddUI(filer.New())
+b.AddUI(filer.New(filer.Params{}))
+```
+
+The params given to New are those of the binary, over the defaults (a zero
+field is the default); the uiParams of the options go over them:
+
+```go
+b.AddUI(filer.New(filer.Params{
+	Params:         ff.Params{Split: "vertical"},
+	Sort:           "filename",
+	SortTreesFirst: true,
+}))
 ```
 
 Then:
