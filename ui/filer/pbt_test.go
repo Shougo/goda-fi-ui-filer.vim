@@ -11,25 +11,29 @@ import (
 	"go.ymotongpoo.com/pbt"
 )
 
-// fullwidth writes the ASCII digits of s as fullwidth ones ("12" -> "１２").
-func fullwidth(s string) string {
+// digitZeros are the zeros of the kinds of digits: ASCII, fullwidth,
+// Arabic-Indic and mathematical double-struck (in a run of five kinds).
+var digitZeros = []rune{'0', '０', '٠', '𝟘'}
+
+// inDigits writes the ASCII digits of s as those of the zero ("12" -> "１２").
+func inDigits(s string, zero rune) string {
 	return strings.Map(func(r rune) rune {
 		if r >= '0' && r <= '9' {
-			return r - '0' + '０'
+			return r - '0' + zero
 		}
 		return r
 	}, s)
 }
 
-// numberGen is the digits of a number of up to 4 digits: with 0 to 2
-// leading zeros, in ASCII or fullwidth.
-func numberGen() pbt.Gen[string] {
+// numberGen is the digits of a number of up to 4 digits, with 0 to 2
+// leading zeros, of a kind of digitZeros, or ASCII only.
+func numberGen(asciiOnly bool) pbt.Gen[string] {
 	return pbt.Map(pbt.SliceOfN(pbt.IntRange(0, 9999), 3, 3), func(v []int) string {
 		s := strings.Repeat("0", v[1]%3) + strconv.Itoa(v[0])
-		if v[2]%3 == 0 {
-			s = fullwidth(s)
+		if asciiOnly {
+			return s
 		}
-		return s
+		return inDigits(s, digitZeros[v[2]%len(digitZeros)])
 	})
 }
 
@@ -38,21 +42,10 @@ func wordGen() pbt.Gen[string] {
 	return pbt.StringOfN(pbt.SampledFrom([]rune("aAbBzZ._-")), 1, 3)
 }
 
-// nameGen is a file name of words and numbers in any order; withFullwidth
-// lets the numbers be fullwidth.
-func nameGen(withFullwidth bool) pbt.Gen[string] {
-	num := numberGen()
-	if !withFullwidth {
-		num = pbt.Map(num, func(s string) string {
-			return strings.Map(func(r rune) rune {
-				if r >= '０' && r <= '９' {
-					return r - '０' + '0'
-				}
-				return r
-			}, s)
-		})
-	}
-	return pbt.Map(pbt.SliceOfN(pbt.OneOf(wordGen(), num), 0, 4), func(parts []string) string {
+// nameGen is a file name of words and numbers in any order; asciiOnly
+// keeps the digits ASCII.
+func nameGen(asciiOnly bool) pbt.Gen[string] {
+	return pbt.Map(pbt.SliceOfN(pbt.OneOf(wordGen(), numberGen(asciiOnly)), 0, 4), func(parts []string) string {
 		return strings.Join(parts, "")
 	})
 }
@@ -69,11 +62,11 @@ func sign(n int) int {
 
 // naturalCompare is an order: a name equals itself, a and b compare the
 // other way round as b and a, and a <= b <= c is a <= c, for the names of
-// ASCII letters of both cases, numbers with leading zeros and fullwidth
-// numbers.
+// ASCII letters of both cases, numbers with leading zeros and the numbers of
+// other digits (fullwidth and more).
 func TestPBTNaturalCompareOrder(t *testing.T) {
 	pbt.Check(t, func(t *pbt.T) {
-		names := pbt.SliceOfN(nameGen(true), 3, 3).Draw(t, "names")
+		names := pbt.SliceOfN(nameGen(false), 3, 3).Draw(t, "names")
 		for _, a := range names {
 			if c := naturalCompare(a, a); c != 0 {
 				t.Fatalf("naturalCompare(%q, %q) = %d", a, a, c)
@@ -95,27 +88,34 @@ func TestPBTNaturalCompareOrder(t *testing.T) {
 	}, pbt.Checks(5000))
 }
 
-// The names that differ only by a number are in the order of the values of
-// the numbers, in ASCII or fullwidth, with leading zeros or not.
+// The names that differ only by a number of one kind of digits (ASCII,
+// fullwidth, ...) are in the order of the values of the numbers, with
+// leading zeros or not. Those of two kinds are in the order of the zeros of
+// the kinds, whatever the values.
 func TestPBTNaturalCompareNumbers(t *testing.T) {
 	pbt.Check(t, func(t *pbt.T) {
 		prefix := pbt.StringOfN(pbt.SampledFrom([]rune("aAbB._-")), 0, 3).Draw(t, "prefix")
 		suffix := pbt.StringOfN(pbt.SampledFrom([]rune("aAbB._-")), 0, 3).Draw(t, "suffix")
 		v := pbt.SliceOfN(pbt.IntRange(0, 9999), 2, 2).Draw(t, "values")
-		if v[0] == v[1] {
+		zeros := pbt.SliceOfN(pbt.SampledFrom(digitZeros), 2, 2).Draw(t, "zeros")
+		if pbt.Bool().Draw(t, "sameKind") {
+			zeros[1] = zeros[0]
+		}
+		if v[0] == v[1] && zeros[0] == zeros[1] {
 			return
 		}
-		// Each number with 0 to 2 leading zeros, in ASCII or fullwidth.
-		digits := func(value int, label string) string {
+		// Each number with 0 to 2 leading zeros.
+		digits := func(value int, zero rune, label string) string {
 			s := strings.Repeat("0", pbt.IntRange(0, 2).Draw(t, label+"Zeros")) + strconv.Itoa(value)
-			if pbt.Bool().Draw(t, label+"Fullwidth") {
-				s = fullwidth(s)
-			}
-			return s
+			return inDigits(s, zero)
 		}
-		a := prefix + digits(v[0], "a") + suffix
-		b := prefix + digits(v[1], "b") + suffix
-		if got, want := sign(naturalCompare(a, b)), sign(v[0]-v[1]); got != want {
+		a := prefix + digits(v[0], zeros[0], "a") + suffix
+		b := prefix + digits(v[1], zeros[1], "b") + suffix
+		want := sign(v[0] - v[1])
+		if zeros[0] != zeros[1] {
+			want = sign(int(zeros[0] - zeros[1]))
+		}
+		if got := sign(naturalCompare(a, b)); got != want {
 			t.Fatalf("naturalCompare(%q, %q) = %d, want %d (%d, %d)", a, b, got, want, v[0], v[1])
 		}
 	}, pbt.Checks(5000))
@@ -141,7 +141,7 @@ func TestPBTSortTree(t *testing.T) {
 		n := pbt.IntRange(0, 40).Draw(t, "n")
 		var items []fi.Item
 		for i := range n {
-			name := nameGen(false).Draw(t, "name")
+			name := nameGen(true).Draw(t, "name")
 			items = append(items, fi.Item{
 				Word:     strconv.Itoa(i), // The index in the input.
 				TreePath: "/dir/" + name,

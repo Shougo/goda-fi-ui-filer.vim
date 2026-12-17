@@ -18,6 +18,14 @@ func TestNaturalCompare(t *testing.T) {
 		{"a", "a", 0},
 		{"a01", "a1", 0},
 		{"a", "ab", -1},
+		// Fullwidth digits are a number of their own, after ASCII ones.
+		{"file１", "file２", -1},
+		{"file２", "file１０", -1},
+		{"file０１", "file１", 0},
+		{"file１", "file1", 1},
+		{"file１", "file10", 1},
+		{"file１", "filea", 1},
+		{"a0０", "a0", 1},
 	} {
 		if got := naturalCompare(c.a, c.b); got != c.want {
 			t.Errorf("%q %q: %d", c.a, c.b, got)

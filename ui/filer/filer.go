@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/Shougo/goda-fi-ui-ff.vim/ui/ff"
 	"github.com/Shougo/goda-fi.vim/fi"
@@ -264,35 +265,81 @@ func mtime(it *fi.Item) int64 {
 }
 
 // naturalCompare compares names case insensitively, numbers by their
-// value ("file2" before "file10").
+// value ("file2" before "file10"). A number is a run of the digits of one
+// kind: "１２" (fullwidth) is not "12", and comes after the numbers of ASCII
+// digits.
 func naturalCompare(a, b string) int {
 	ra, rb := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
 	i, j := 0, 0
 	for i < len(ra) && j < len(rb) {
-		if unicode.IsDigit(ra[i]) && unicode.IsDigit(rb[j]) {
-			si := i
-			for i < len(ra) && unicode.IsDigit(ra[i]) {
-				i++
-			}
-			sj := j
-			for j < len(rb) && unicode.IsDigit(rb[j]) {
-				j++
-			}
-			na := strings.TrimLeft(string(ra[si:i]), "0")
-			nb := strings.TrimLeft(string(rb[sj:j]), "0")
-			if c := cmp.Compare(len(na), len(nb)); c != 0 {
+		// A number is compared to another rune as the zero of its digits.
+		za, zb := digitZero(ra[i]), digitZero(rb[j])
+		if za < 0 || za != zb {
+			if c := cmp.Compare(sortKey(ra[i], za), sortKey(rb[j], zb)); c != 0 {
 				return c
 			}
-			if c := strings.Compare(na, nb); c != 0 {
-				return c
-			}
+			i++
+			j++
 			continue
 		}
-		if c := cmp.Compare(ra[i], rb[j]); c != 0 {
+		si := i
+		for i < len(ra) && digitZero(ra[i]) == za {
+			i++
+		}
+		sj := j
+		for j < len(rb) && digitZero(rb[j]) == zb {
+			j++
+		}
+		na := trimZeros(ra[si:i], za)
+		nb := trimZeros(rb[sj:j], zb)
+		if c := cmp.Compare(len(na), len(nb)); c != 0 {
 			return c
 		}
-		i++
-		j++
+		if c := slices.Compare(na, nb); c != 0 {
+			return c
+		}
 	}
 	return cmp.Compare(len(ra)-i, len(rb)-j)
+}
+
+// digitZero is the zero of the digits of r ('0' for '7', '０' for '７'), -1
+// if r is no digit. The digits of Unicode are in runs of ten from zero to
+// nine.
+func digitZero(r rune) rune {
+	if r < utf8.RuneSelf {
+		if '0' <= r && r <= '9' {
+			return '0'
+		}
+		return -1
+	}
+	if !unicode.IsDigit(r) {
+		return -1
+	}
+	for _, rg := range unicode.Nd.R16 {
+		if lo := rune(rg.Lo); lo <= r && r <= rune(rg.Hi) {
+			return r - (r-lo)%10
+		}
+	}
+	for _, rg := range unicode.Nd.R32 {
+		if lo := rune(rg.Lo); lo <= r && r <= rune(rg.Hi) {
+			return r - (r-lo)%10
+		}
+	}
+	return -1
+}
+
+// sortKey is r, or the zero of its digits.
+func sortKey(r, zero rune) rune {
+	if zero >= 0 {
+		return zero
+	}
+	return r
+}
+
+// trimZeros is the digits without their leading zeros.
+func trimZeros(digits []rune, zero rune) []rune {
+	for len(digits) > 0 && digits[0] == zero {
+		digits = digits[1:]
+	}
+	return digits
 }
