@@ -1,8 +1,8 @@
 github.com/Shougo/goda-fi-ui-ff.vim v0.3.0 h1:ixIADEiWME7s/YT0io0ugSpK8mFnIxAysj5lAygcSBM=
 github.com/Shougo/goda-fi-ui-ff.vim v0.3.0/go.mod h1:31rTanWEvbEAYUfCUBxmvOxiuyZpsCYCT5qlSAnLrio=
-github.com/Shougo/goda-fi.vim v0.5.2 h1:em4/EhZacs5KUcKh4/0zxN3nJJuOoNTqb72qo810lCE=
-github.com/Shougo/goda-fi.vim v0.5.2/go.mod h1:7r9Y3X7gxqPP8zHUZr7TG4ZCr2522YlEIL0Ji8ehAz0=
-github.com/Shougo/goda.vim v0.20.0 h1:vGnKPh6qoKB93Zrbwpq37q9OXPfvASIEpEro2lU8OiA=
-github.com/Shougo/goda.vim v0.20.0/go.mod h1:ohGPksso9XrqpdVRLS3TzoUtz2x3yMT8x+x+MnMpbM8=
-go.ymotongpoo.com/pbt v0.8.3 h1:QILJ4qDS8tw2II6MsJn03SD4ESraL4S0lGrnpcsqszw=
-go.ymotongpoo.com/pbt v0.8.3/go.mod h1:8KtxnDSoR8jBmKVtkWMNyqmf3+kjxE7E0A7yBeZD4Y0=
+github.com/Shougo/goda-fi.vim v0.6.1 h1:ePjpsf7mD71NNQT7cqbh3381xCEQ8kx4m+3l/U9vfdg=
+github.com/Shougo/goda-fi.vim v0.6.1/go.mod h1:OQlA9ZWIcm6yk4KNUaD4pYVwjaEd6btnVcyKoy2beCw=
+github.com/Shougo/goda.vim v0.23.0 h1:WIU8UUdUh7f1Jkkaa3nAgwPHg+5VC4/wsFq8turQY24=
+github.com/Shougo/goda.vim v0.23.0/go.mod h1:DWHjum6Tqu7XOwhFeZqVXloHSgjrI+TsaPaZ8vMnND4=
+go.ymotongpoo.com/pbt v0.8.5 h1:xtV0EciaqyjAkAZCk4wNRBXgGyQA++GP1uPf1W31pI8=
+go.ymotongpoo.com/pbt v0.8.5/go.mod h1:8KtxnDSoR8jBmKVtkWMNyqmf3+kjxE7E0A7yBeZD4Y0=
